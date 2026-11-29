@@ -153,9 +153,28 @@ nav button.active { color: var(--primary); font-weight: 700; }
 
   <section id="tab-reader" class="hidden">
     <div class="card">
+      <div style="background:var(--primary-light);border:1px solid #fecaca;border-radius:12px;padding:12px;margin-bottom:14px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <span style="font-weight:700;font-size:0.9rem;">✨ AI Story Generator</span>
+          <button onclick="setApiKey()" id="btn-apikey" style="font-size:0.75rem;padding:5px 10px;">🔑 API key</button>
+        </div>
+        <div class="controls-row" style="margin-bottom:8px;">
+          <select id="gen-level">
+            <option value="1">HSK 1</option>
+            <option value="2">HSK 2</option>
+            <option value="3" selected>HSK 3</option>
+          </select>
+          <input id="gen-topic" class="search-box" style="flex:1;min-width:140px;margin:0;" placeholder="Topic (optional), e.g. a rainy day">
+        </div>
+        <button class="primary" id="btn-generate" style="width:100%;" onclick="generateStory()">Generate new story</button>
+        <div id="gen-status" style="font-size:0.8rem;color:var(--muted);margin-top:6px;">Uses your trouble &amp; due words as targets.</div>
+      </div>
       <div class="controls-row" style="justify-content:space-between;">
         <select id="story-select" onchange="loadStory()"></select>
-        <button class="audio-btn" onclick="readFullStory()">🔊 Read Story</button>
+        <span style="display:flex;gap:6px;">
+          <button id="btn-del-story" class="hidden" onclick="deleteAiStory()" title="Delete this generated story">🗑</button>
+          <button class="audio-btn" onclick="readFullStory()">🔊 Read Story</button>
+        </span>
       </div>
       <p style="font-size:0.82rem;color:var(--muted);margin-top:0;">Tap any word to inspect it.</p>
       <div id="reader-body" class="reader-text"></div>
@@ -854,6 +873,7 @@ let state = JSON.parse(localStorage.getItem("hanziflow_v3")) || {
   correctCount: 0,
   totalAttempts: 0
 };
+if (!state.aiStories) state.aiStories = [];
 if (state.lastDay !== new Date().toDateString()) {
   state.streak += 1;
   state.secondsToday = 0;
@@ -965,6 +985,13 @@ function getCardProg(id) {
   if (!state.progress[id]) state.progress[id] = { reps:0, interval:0, misses:0, nextReview:0 };
   return state.progress[id];
 }
+function shuffle(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
 function applyFilter() {
   const phase = document.getElementById("phase-filter").value;
   const mode = document.getElementById("deck-mode").value;
@@ -977,6 +1004,7 @@ function applyFilter() {
     return true;
   });
   if (filteredDeck.length === 0) filteredDeck = [...VOCAB];
+  shuffle(filteredDeck);
   currentIdx = 0;
   renderCard();
 }
@@ -1048,7 +1076,17 @@ function rateCard(quality) {
     prog.nextReview = Date.now() + days*24*60*60*1000;
   }
   saveState();
-  currentIdx = (currentIdx+1) % filteredDeck.length;
+  currentIdx++;
+  if (currentIdx >= filteredDeck.length) {
+    // Finished a pass: reshuffle, avoiding the same card appearing twice in a row
+    const last = filteredDeck[filteredDeck.length - 1];
+    shuffle(filteredDeck);
+    if (filteredDeck.length > 1 && filteredDeck[0] === last) {
+      const k = 1 + Math.floor(Math.random() * (filteredDeck.length - 1));
+      [filteredDeck[0], filteredDeck[k]] = [filteredDeck[k], filteredDeck[0]];
+    }
+    currentIdx = 0;
+  }
   renderCard();
 }
 
@@ -1120,18 +1158,24 @@ function nextCloze() {
 }
 
 let inspectedToken = null;
-function initReader() {
+function getAllStories() { return STORIES.concat(state.aiStories || []); }
+function initReader() { refreshStoryOptions(0); updateKeyStatus(); }
+function refreshStoryOptions(selected) {
   const sel = document.getElementById("story-select");
-  STORIES.forEach((s,i) => {
+  sel.innerHTML = "";
+  getAllStories().forEach((s,i) => {
     const opt = document.createElement("option");
     opt.value = i;
-    opt.textContent = s.title;
+    opt.textContent = (i >= STORIES.length ? "✨ " : "") + s.title;
     sel.appendChild(opt);
   });
+  sel.value = selected;
   loadStory();
 }
 function loadStory() {
-  const s = STORIES[document.getElementById("story-select").value];
+  const idx = +document.getElementById("story-select").value;
+  document.getElementById("btn-del-story").classList.toggle("hidden", idx < STORIES.length);
+  const s = getAllStories()[idx];
   const body = document.getElementById("reader-body");
   body.innerHTML = "";
   document.getElementById("word-inspector").classList.add("hidden");
@@ -1158,8 +1202,109 @@ function loadStory() {
     body.appendChild(span);
   });
 }
+/* ---------- AI story generation (calls the Z.ai GLM API directly from the browser) ---------- */
+const API_KEY_STORE = "hanziflow_zai_key"; // kept separate from progress so backups never contain it
+const STORY_MODEL = "glm-4.7-flash";
+const STORY_ENDPOINT = "https://api.z.ai/api/paas/v4/chat/completions";
+function getApiKey() { return localStorage.getItem(API_KEY_STORE) || ""; }
+function updateKeyStatus() {
+  document.getElementById("btn-apikey").textContent = getApiKey() ? "🔑 Key saved" : "🔑 Add API key";
+}
+function setApiKey() {
+  const k = prompt("Paste your Z.ai API key (from z.ai, API keys page).\nIt is stored only in this browser (localStorage). Leave empty to remove it.", getApiKey());
+  if (k === null) return;
+  if (k.trim()) localStorage.setItem(API_KEY_STORE, k.trim());
+  else localStorage.removeItem(API_KEY_STORE);
+  updateKeyStatus();
+}
+function pickTargetWords(level, n) {
+  const now = Date.now();
+  const pool = VOCAB.filter(v => v.hsk === level).map(v => {
+    const p = getCardProg(v.id);
+    const score = (p.misses >= 2 ? 2 : 0) + (p.nextReview <= now ? 1 : 0) + Math.random();
+    return { v, score };
+  });
+  pool.sort((a,b) => b.score - a.score);
+  return pool.slice(0, n).map(x => x.v);
+}
+async function generateStory() {
+  const status = document.getElementById("gen-status");
+  const btn = document.getElementById("btn-generate");
+  const key = getApiKey();
+  if (!key) { setApiKey(); if (!getApiKey()) { status.textContent = "Add an API key first."; return; } }
+  const level = +document.getElementById("gen-level").value;
+  const topic = document.getElementById("gen-topic").value.trim();
+  const targets = pickTargetWords(level, 12);
+  const known = VOCAB.filter(v => v.hsk <= level).map(v => v.hanzi).join("、");
+  const prompt = `Write a short Mandarin reading story for a learner at HSK ${level} level.
+${topic ? "Topic: " + topic + "\n" : ""}
+Target words that MUST appear naturally in the story: ${targets.map(v => v.hanzi + " (" + v.meaning + ")").join(", ")}.
+
+The learner knows this vocabulary: ${known}.
+Use mostly these words. You may use at most a few extra common words if the story really needs them. Keep grammar at HSK ${level} level. Length: ${level === 1 ? "5-7" : "7-10"} short sentences.
+
+Return ONLY a JSON object (no markdown, no commentary) in exactly this shape:
+{"title":"HSK ${level}: <short Chinese title>","tokens":[{"w":"今天","p":"jīntiān","m":"today","r":"人+大"}, ...],"en":"<natural English translation of the whole story>"}
+
+Rules for tokens:
+- Split the story into words in reading order; concatenating every "w" must reproduce the full story.
+- "p" is pinyin with tone marks, "m" is a short English meaning, "r" is the components of the word's characters joined with "+" (e.g. "亻+尔").
+- Punctuation marks are their own tokens with "p":"", "m":"" and "r":"".`;
+
+  btn.disabled = true;
+  status.textContent = "Writing your story…";
+  try {
+    let res;
+    try {
+      res = await fetch(STORY_ENDPOINT, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer " + getApiKey()
+        },
+        body: JSON.stringify({
+          model: STORY_MODEL,
+          max_tokens: 4000,
+          temperature: 0.8,
+          thinking: { type: "disabled" }, // skip reasoning so the reply is just the JSON, and faster
+          messages: [{ role: "user", content: prompt }]
+        })
+      });
+    } catch (netErr) {
+      throw new Error("Network/CORS error: the browser could not reach api.z.ai (" + netErr.message + ")");
+    }
+    if (!res.ok) {
+      let msg = res.status + " " + res.statusText;
+      try { const j = await res.json(); msg = (j.error && j.error.message) || msg; } catch(e) {}
+      throw new Error(msg);
+    }
+    const data = await res.json();
+    const text = (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || "";
+    if (!text.includes("{")) throw new Error("Empty reply from model, try again");
+    const story = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
+    if (!story.title || !Array.isArray(story.tokens) || !story.tokens.length || !story.en) throw new Error("Unexpected story format");
+    story.tokens = story.tokens.map(t => ({ w: String(t.w || ""), p: t.p || "", m: t.m || "", r: t.r || "" }));
+    state.aiStories.push(story);
+    if (state.aiStories.length > 30) state.aiStories.shift();
+    saveState();
+    refreshStoryOptions(getAllStories().length - 1);
+    status.textContent = "Done! Targets: " + targets.map(v => v.hanzi).join(" ");
+  } catch (err) {
+    status.textContent = "❌ " + err.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+function deleteAiStory() {
+  const idx = +document.getElementById("story-select").value;
+  if (idx < STORIES.length || !confirm("Delete this generated story?")) return;
+  state.aiStories.splice(idx - STORIES.length, 1);
+  saveState();
+  refreshStoryOptions(0);
+}
+
 function readFullStory() {
-  speakText(STORIES[document.getElementById("story-select").value].tokens.map(t=>t.w).join(""), 0.85);
+  speakText(getAllStories()[document.getElementById("story-select").value].tokens.map(t=>t.w).join(""), 0.85);
 }
 function flagCurrentInspected() {
   if (!inspectedToken) return;
