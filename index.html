@@ -1202,19 +1202,23 @@ function loadStory() {
     body.appendChild(span);
   });
 }
-/* ---------- AI story generation (calls the Z.ai GLM API directly from the browser) ---------- */
-const API_KEY_STORE = "hanziflow_zai_key"; // kept separate from progress so backups never contain it
-const STORY_MODEL = "glm-4.7-flash";
-const STORY_ENDPOINT = "https://api.z.ai/api/paas/v4/chat/completions";
+/* ---------- AI story generation (calls OpenRouter directly from the browser) ---------- */
+const API_KEY_STORE = "hanziflow_or_key";     // kept separate from progress so backups never contain it
+const MODEL_STORE = "hanziflow_or_model";
+const DEFAULT_MODEL = "z-ai/glm-4.7-flash";
+const STORY_ENDPOINT = "https://openrouter.ai/api/v1/chat/completions";
+function getModel() { return localStorage.getItem(MODEL_STORE) || DEFAULT_MODEL; }
 function getApiKey() { return localStorage.getItem(API_KEY_STORE) || ""; }
 function updateKeyStatus() {
   document.getElementById("btn-apikey").textContent = getApiKey() ? "🔑 Key saved" : "🔑 Add API key";
 }
 function setApiKey() {
-  const k = prompt("Paste your Z.ai API key (from z.ai, API keys page).\nIt is stored only in this browser (localStorage). Leave empty to remove it.", getApiKey());
+  const k = prompt("Paste your OpenRouter API key (starts with sk-or-).\nIt is stored only in this browser (localStorage). Leave empty to remove it.", getApiKey());
   if (k === null) return;
   if (k.trim()) localStorage.setItem(API_KEY_STORE, k.trim());
   else localStorage.removeItem(API_KEY_STORE);
+  const m = prompt("Model ID (press OK to keep the default).\nTip: any model on openrouter.ai works, including ones ending in :free", getModel());
+  if (m && m.trim()) localStorage.setItem(MODEL_STORE, m.trim());
   updateKeyStatus();
 }
 function pickTargetWords(level, n) {
@@ -1260,18 +1264,19 @@ Rules for tokens:
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "Authorization": "Bearer " + getApiKey()
+          "Authorization": "Bearer " + getApiKey(),
+          "X-Title": "HanziFlow"
         },
         body: JSON.stringify({
-          model: STORY_MODEL,
+          model: getModel(),
           max_tokens: 4000,
           temperature: 0.8,
-          thinking: { type: "disabled" }, // skip reasoning so the reply is just the JSON, and faster
+          reasoning: { enabled: false }, // skip reasoning so the reply is just the JSON, and faster
           messages: [{ role: "user", content: prompt }]
         })
       });
     } catch (netErr) {
-      throw new Error("Network/CORS error: the browser could not reach api.z.ai (" + netErr.message + ")");
+      throw new Error("Network/CORS error: the browser could not reach openrouter.ai (" + netErr.message + ")");
     }
     if (!res.ok) {
       let msg = res.status + " " + res.statusText;
