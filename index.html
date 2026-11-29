@@ -1205,22 +1205,43 @@ function loadStory() {
 /* ---------- AI story generation (calls OpenRouter directly from the browser) ---------- */
 const API_KEY_STORE = "hanziflow_or_key";     // kept separate from progress so backups never contain it
 const MODEL_STORE = "hanziflow_or_model";
+const ENDPOINT_STORE = "hanziflow_endpoint";
 const DEFAULT_MODEL = "z-ai/glm-4.7-flash";
-const STORY_ENDPOINT = "https://openrouter.ai/api/v1/chat/completions";
+const DEFAULT_ENDPOINT = "https://openrouter.ai/api/v1/chat/completions";
+function getEndpoint() { return localStorage.getItem(ENDPOINT_STORE) || DEFAULT_ENDPOINT; }
 function getModel() { return localStorage.getItem(MODEL_STORE) || DEFAULT_MODEL; }
 function getApiKey() { return localStorage.getItem(API_KEY_STORE) || ""; }
 function updateKeyStatus() {
   document.getElementById("btn-apikey").textContent = getApiKey() ? "🔑 Key saved" : "🔑 Add API key";
 }
 function setApiKey() {
-  const k = prompt("Paste your OpenRouter API key (starts with sk-or-).\nIt is stored only in this browser (localStorage). Leave empty to remove it.", getApiKey());
+  const e = prompt("Endpoint URL.\n- Your Cloudflare Worker URL (https://….workers.dev) for Z.ai\n- or https://openrouter.ai/api/v1/chat/completions for OpenRouter", getEndpoint());
+  if (e === null) return;
+  if (e.trim()) localStorage.setItem(ENDPOINT_STORE, e.trim());
+  const k = prompt("Access key.\n- Worker: the APP_TOKEN you set in Cloudflare\n- OpenRouter: your sk-or-… key\nStored only in this browser. Leave empty to remove it.", getApiKey());
   if (k === null) return;
   if (k.trim()) localStorage.setItem(API_KEY_STORE, k.trim());
   else localStorage.removeItem(API_KEY_STORE);
-  const m = prompt("Model ID (press OK to keep the default).\nTip: any model on openrouter.ai works, including ones ending in :free", getModel());
+  const m = prompt("Model ID (ignored by the Worker, which sets its own; used for OpenRouter).", getModel());
   if (m && m.trim()) localStorage.setItem(MODEL_STORE, m.trim());
   updateKeyStatus();
 }
+const STORY_SCENARIOS = [
+  "a student who oversleeps on the day of an important test",
+  "ordering food at a small restaurant and getting a surprise",
+  "losing a phone and finding it in an unexpected place",
+  "a rainy day, a forgotten umbrella and a kind stranger",
+  "buying a birthday present for a friend who is hard to shop for",
+  "a first day at a new school or job",
+  "a trip by train or bus that goes slightly wrong",
+  "cooking dinner for the family for the first time",
+  "a lazy cat or a clever dog who causes trouble at home",
+  "meeting an old friend by chance in a shop",
+  "a weekend at the park, a picnic and a change in the weather",
+  "learning to ride a bike or swim with help from a grandparent",
+  "a doctor's visit or a cold, and getting better",
+  "moving to a new apartment and meeting the neighbours"
+];
 function pickTargetWords(level, n) {
   const now = Date.now();
   const pool = VOCAB.filter(v => v.hsk === level).map(v => {
@@ -1240,39 +1261,67 @@ async function generateStory() {
   const topic = document.getElementById("gen-topic").value.trim();
   const targets = pickTargetWords(level, 12);
   const known = VOCAB.filter(v => v.hsk <= level).map(v => v.hanzi).join("、");
-  const prompt = `Write a short Mandarin reading story for a learner at HSK ${level} level.
-${topic ? "Topic: " + topic + "\n" : ""}
-Target words that MUST appear naturally in the story: ${targets.map(v => v.hanzi + " (" + v.meaning + ")").join(", ")}.
+  const scenario = topic || STORY_SCENARIOS[Math.floor(Math.random() * STORY_SCENARIOS.length)];
+  const grammar = {
+    1: "very short, simple sentences (subject + verb + object). Typical structures: 是, 有, 在, 想, 喜欢, 很+adjective, 吗/呢 questions, 不/没, 的 for possession, numbers and measure words. Mostly 6-12 characters per sentence.",
+    2: "simple sentences joined with 因为/所以, 但是, 和, 就. Typical structures: 了 (completed action), 过, 正在, 比 comparisons, 得 complements, 想/要/会/能, 一起, 然后. Mostly 8-16 characters per sentence.",
+    3: "natural connected sentences. Typical structures: 把 sentences, 被 sentences, 虽然…但是…, 如果…就…, 一边…一边…, 越来越, 先…然后…, 除了…以外, 终于, 突然, simple 是…的 sentences. Mostly 10-22 characters per sentence."
+  }[level];
+  const length = level === 1 ? "6 to 8 sentences" : level === 2 ? "8 to 10 sentences" : "9 to 12 sentences";
 
-The learner knows this vocabulary: ${known}.
-Use mostly these words. You may use at most a few extra common words if the story really needs them. Keep grammar at HSK ${level} level. Length: ${level === 1 ? "5-7" : "7-10"} short sentences.
+  const systemMsg = `You are an expert Mandarin Chinese teacher and graded-reader author. You write short, charming, natural-sounding stories for HSK learners, in the style of good graded readers. You never write textbook-style lists of unrelated sentences. You always reply with a single valid JSON object and nothing else.`;
 
-Return ONLY a JSON object (no markdown, no commentary) in exactly this shape:
-{"title":"HSK ${level}: <short Chinese title>","tokens":[{"w":"今天","p":"jīntiān","m":"today","r":"人+大"}, ...],"en":"<natural English translation of the whole story>"}
+  const prompt = `Write a graded reading story for an HSK ${level} learner.
 
-Rules for tokens:
-- Split the story into words in reading order; concatenating every "w" must reproduce the full story.
-- "p" is pinyin with tone marks, "m" is a short English meaning, "r" is the components of the word's characters joined with "+" (e.g. "亻+尔").
-- Punctuation marks are their own tokens with "p":"", "m":"" and "r":"".`;
+SCENARIO: ${scenario}
+
+STORY QUALITY
+- It must be a real mini-story: a named or clearly described character, a setting, a small problem or goal, something that happens, and a satisfying ending (a joke, a surprise, a kind gesture, or a small lesson).
+- Every sentence must connect to the one before it. Use time words and connectors so it flows.
+- Include 1 or 2 short lines of dialogue (use Chinese quotation marks “ ”).
+- Use concrete, everyday details (food, weather, places, feelings), and sound like a native speaker would, not like a translation from English.
+- Do not mention HSK, vocabulary or the learner inside the story.
+
+LANGUAGE LEVEL
+- Grammar: ${grammar}
+- Length: ${length}.
+- The learner knows these words, so use them for most of the story: ${known}.
+- Do not use words harder than HSK ${level}. If a rare word is truly needed, use at most two, and make its meaning obvious from context.
+
+TARGET WORDS (revision words): ${targets.map(v => v.hanzi + " (" + v.meaning + ")").join("、")}.
+Use every target word at least once, in a natural sentence that makes its meaning clear. Do not force them in as a list, and do not explain them.
+
+OUTPUT: a single JSON object, no markdown fences, no commentary, in exactly this shape:
+{"zh":"<the full story as plain Chinese text>","title":"HSK ${level}: <short Chinese title>","tokens":[{"w":"今天","p":"jīntiān","m":"today","r":"人+大"}],"en":"<natural, fluent English translation of the whole story>"}
+
+Rules:
+1. Write "zh" first. Then build "tokens" by splitting exactly that text into words, in order. Joining every "w" must reproduce "zh" exactly, including all punctuation.
+2. Segment like a dictionary would: 今天, 咖啡店, 喜欢 are single tokens; particles such as 的, 了, 吗, 呢 and measure words are separate tokens. Do not merge whole phrases into one token.
+3. "p" = pinyin of that word with tone marks, lowercase, syllables of one word joined without spaces (e.g. "kāfēidiàn"). Use the neutral tone with no mark where it applies (e.g. "de", "le", "ma"). Use the standard dictionary tone for 不 and 一 (bù, yī).
+4. "m" = a short English gloss (1-3 words) that fits the meaning IN THIS SENTENCE. For particles write something like "(past)" or "(question)".
+5. "r" = the component parts of the word's characters, e.g. "亻+尔" for 你. For multi-character words separate characters with " | ". If you are unsure, give the characters themselves instead of guessing.
+6. Every punctuation mark is its own token with "p":"", "m":"", "r":"".
+7. Double-check each pinyin syllable and tone before answering.`;
 
   btn.disabled = true;
   status.textContent = "Writing your story…";
   try {
     let res;
     try {
-      res = await fetch(STORY_ENDPOINT, {
+      const usingOpenRouter = getEndpoint().includes("openrouter.ai");
+      res = await fetch(getEndpoint(), {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           "Authorization": "Bearer " + getApiKey(),
-          "X-Title": "HanziFlow"
+          ...(usingOpenRouter ? { "X-Title": "HanziFlow" } : {})
         },
         body: JSON.stringify({
           model: getModel(),
           max_tokens: 4000,
           temperature: 0.8,
-          reasoning: { enabled: false }, // skip reasoning so the reply is just the JSON, and faster
-          messages: [{ role: "user", content: prompt }]
+          ...(usingOpenRouter ? { reasoning: { enabled: false } } : { thinking: { type: "disabled" } }), // skip reasoning: reply is just the JSON, and faster
+          messages: [{ role: "system", content: systemMsg }, { role: "user", content: prompt }]
         })
       });
     } catch (netErr) {
@@ -1289,6 +1338,12 @@ Rules for tokens:
     const story = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
     if (!story.title || !Array.isArray(story.tokens) || !story.tokens.length || !story.en) throw new Error("Unexpected story format");
     story.tokens = story.tokens.map(t => ({ w: String(t.w || ""), p: t.p || "", m: t.m || "", r: t.r || "" }));
+    if (typeof story.zh === "string") {
+      const joined = story.tokens.map(t => t.w).join("").replace(/\s/g, "");
+      const plain = story.zh.replace(/\s/g, "");
+      if (Math.abs(joined.length - plain.length) > Math.max(4, plain.length * 0.15)) throw new Error("Story and word breakdown don't match, please try again");
+    }
+    delete story.zh;
     state.aiStories.push(story);
     if (state.aiStories.length > 30) state.aiStories.shift();
     saveState();
