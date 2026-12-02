@@ -41,9 +41,10 @@ button.audio-btn { background: var(--primary-light); color: var(--primary); bord
 .quiz-option.wrong { background: #fee2e2; border-color: #dc2626; color: #7f1d1d; }
 .reader-text { font-size: 1.45rem; line-height: 2.2; letter-spacing: 0.04em; }
 .word-token { display: inline-block; padding: 2px 4px; margin: 0 2px; border-radius: 6px; cursor: pointer; border-bottom: 1.5px dotted #94a3b8; }
+.word-token.target { background: #fef3c7; border-bottom-color: #f59e0b; }
 .word-token:hover, .word-token.active { background: #fef2f2; color: var(--primary); border-bottom-color: var(--primary); }
 .inspector-drawer { background: #0f172a; color: white; border-radius: 14px; padding: 14px; margin-top: 14px; }
-nav { position: fixed; bottom: 0; left: 0; right: 0; background: white; border-top: 1px solid var(--border); display: grid; grid-template-columns: repeat(5, 1fr); padding: 6px 4px; z-index: 30; }
+nav { position: fixed; bottom: 0; left: 0; right: 0; background: white; border-top: 1px solid var(--border); display: grid; grid-template-columns: repeat(3, 1fr); padding: 6px 4px; z-index: 30; }
 nav button { border: none; background: none; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 0.72rem; color: var(--muted); padding: 6px 2px; }
 nav button.active { color: var(--primary); font-weight: 700; }
 .nav-icon { font-size: 1.25rem; }
@@ -124,33 +125,6 @@ nav button.active { color: var(--primary); font-weight: 700; }
     </div>
   </section>
 
-  <section id="tab-tones" class="hidden">
-    <div class="card">
-      <div style="display:flex;justify-content:space-between;align-items:center;">
-        <span class="badge">Tone-Pair Ear Training</span>
-        <button class="audio-btn" onclick="playToneDrill()">🔊 Listen</button>
-      </div>
-      <p style="color:var(--muted);font-size:0.9rem;margin:10px 0;">Listen and select the matching pinyin + tone pattern:</p>
-      <div id="tone-options"></div>
-      <div id="tone-feedback" style="margin-top:10px;font-weight:600;"></div>
-      <button class="primary" style="width:100%;margin-top:12px;" onclick="nextToneDrill()">Next →</button>
-    </div>
-  </section>
-
-  <section id="tab-cloze" class="hidden">
-    <div class="card">
-      <div style="display:flex;justify-content:space-between;align-items:center;">
-        <span class="badge" id="cloze-phase-badge">Context Recall</span>
-        <button class="audio-btn" onclick="playClozeAudio()">🔊 Hear Sentence</button>
-      </div>
-      <h2 id="cloze-prompt" style="font-size:1.5rem;margin:16px 0 6px;"></h2>
-      <p id="cloze-hint" style="color:var(--muted);margin:0 0 14px;"></p>
-      <div id="cloze-options"></div>
-      <div id="cloze-feedback" style="margin-top:10px;font-size:0.92rem;"></div>
-      <button class="primary" style="width:100%;margin-top:12px;" onclick="nextCloze()">Next →</button>
-    </div>
-  </section>
-
   <section id="tab-reader" class="hidden">
     <div class="card">
       <div style="background:var(--primary-light);border:1px solid #fecaca;border-radius:12px;padding:12px;margin-bottom:14px;">
@@ -167,7 +141,7 @@ nav button.active { color: var(--primary); font-weight: 700; }
           <input id="gen-topic" class="search-box" style="flex:1;min-width:140px;margin:0;" placeholder="Topic (optional), e.g. a rainy day">
         </div>
         <button class="primary" id="btn-generate" style="width:100%;" onclick="generateStory()">Generate new story</button>
-        <div id="gen-status" style="font-size:0.8rem;color:var(--muted);margin-top:6px;">Uses your trouble &amp; due words as targets.</div>
+        <div id="gen-status" style="font-size:0.8rem;color:var(--muted);margin-top:6px;">Revision words (your trouble &amp; due words) are highlighted in the story.</div>
       </div>
       <div class="controls-row" style="justify-content:space-between;">
         <select id="story-select" onchange="loadStory()"></select>
@@ -209,8 +183,6 @@ nav button.active { color: var(--primary); font-weight: 700; }
 
 <nav>
   <button class="active" onclick="switchTab('srs', this)"><span class="nav-icon">🗂️</span>Cards</button>
-  <button onclick="switchTab('tones', this)"><span class="nav-icon">🎧</span>Tones</button>
-  <button onclick="switchTab('cloze', this)"><span class="nav-icon">✍️</span>Context</button>
   <button onclick="switchTab('reader', this)"><span class="nav-icon">📖</span>Reader</button>
   <button onclick="switchTab('browse', this)"><span class="nav-icon">📚</span>Browse</button>
 </nav>
@@ -827,34 +799,6 @@ const VOCAB = [
 {id:"h3_300",hsk:3,hanzi:"湖",pinyin:"hú",meaning:"lake",radical:"氵+ 胡",sentence:"这个湖很美。",sentenceEn:"This lake is beautiful.",twin:"胡"}
 ];
 
-const TONE_DRILLS = [
-{ audio:"买东西", options:["mǎi dōngxi (3+1) — buy things","mài dōngxi (4+1) — sell things","mái dōngxi (2+1)"], answer:0 },
-{ audio:"中国", options:["zhōngguó (1+2) — China","zhǒngguò (3+4)","zhòngguō (4+1)"], answer:0 },
-{ audio:"你好", options:["ní hǎo (2+3 sandhi) — Hello","nì hào (4+4)","nī hāo (1+1)"], answer:0 },
-{ audio:"天气", options:["tiānqì (1+4) — weather","tiánqǐ (2+3)","tiǎnqī (3+1)"], answer:0 },
-{ audio:"咖啡", options:["kāfēi (1+1) — coffee","kǎféi (3+2)","kàfèi (4+4)"], answer:0 },
-{ audio:"朋友", options:["péngyou (2+neutral) — friend","pěngyǒu (3+3)","pèngyòu (4+4)"], answer:0 },
-{ audio:"谢谢", options:["xièxie (4+neutral) — thanks","xiéxie (2+neutral)","xiěxiě (3+3)"], answer:0 },
-{ audio:"学生", options:["xuésheng (2+neutral) — student","xuěshēng (3+1)","xuéshèng (2+4)"], answer:0 },
-{ audio:"决定", options:["juédìng (2+4) — decide","juédīng (2+1)","juědìng (3+4)"], answer:0 },
-{ audio:"虽然", options:["suīrán (1+2) — although","suǐrǎn (3+3)","suìràn (4+4)"], answer:0 },
-{ audio:"复杂", options:["fùzá (4+2) — complicated","fǔzǎ (3+3)","fúzā (2+1)"], answer:0 },
-{ audio:"提高", options:["tígāo (2+1) — improve","tǐgǎo (3+3)","tìgào (4+4)"], answer:0 }
-];
-
-const CLOZE_DRILLS = [
-{ hsk:1, prompt:"我明天 ___ 北京看朋友。", hint:"I'm going to Beijing tomorrow.", full:"我明天去北京看朋友。", options:["去 (go)","在 (at)","是 (am)"], answer:0, explain:"Use 去 for movement toward a destination." },
-{ hsk:1, prompt:"他昨天 ___ 了一本汉语书。", hint:"He bought a Chinese book yesterday.", full:"他昨天买了一本汉语书。", options:["买 (buy)","卖 (sell)","喝 (drink)"], answer:0, explain:"买 (mǎi, 3rd tone) = buy; 卖 (mài, 4th tone) = sell." },
-{ hsk:1, prompt:"今天工作 ___ 忙。", hint:"Work is very busy today.", full:"今天工作很忙。", options:["很 (very)","是 (to be)","有 (have)"], answer:0, explain:"Chinese adjectives don't take 是; use 很 before them." },
-{ hsk:2, prompt:"她 ___ 说汉语，也会说英语。", hint:"She can speak Chinese and English.", full:"她会说汉语，也会说英语。", options:["会 (can)","正在 (-ing)","比 (than)"], answer:0, explain:"Use 会 for learned skills." },
-{ hsk:2, prompt:"飞机 ___ 火车快。", hint:"Airplanes are faster than trains.", full:"飞机比火车快。", options:["比 (than)","因为 (because)","在 (at)"], answer:0, explain:"A + 比 + B + Adj = comparison." },
-{ hsk:3, prompt:"___ 下雨，所以我今天在家看书。", hint:"Because it's raining, I'm reading at home.", full:"因为下雨，所以我今天在家看书。", options:["因为 (Because)","所以 (Therefore)","可以 (May)"], answer:0, explain:"因为 pairs with 所以." },
-{ hsk:3, prompt:"___ 我很累，但是我还是去运动了。", hint:"Although tired, I still exercised.", full:"虽然我很累，但是我还是去运动了。", options:["虽然 (Although)","因为 (Because)","如果 (If)"], answer:0, explain:"虽然 pairs with 但是." },
-{ hsk:3, prompt:"___ 明天下雨，我们就不去公园了。", hint:"If it rains, we won't go.", full:"如果明天下雨，我们就不去公园了。", options:["如果 (If)","虽然 (Although)","因为 (Because)"], answer:0, explain:"如果 ... 就 = conditional." },
-{ hsk:3, prompt:"他___ 努力，所以成功了。", hint:"He worked hard, so he succeeded.", full:"他很努力，所以成功了。", options:["很 (very)","在 (at)","有 (have)"], answer:0, explain:"很 intensifies adjectives." },
-{ hsk:3, prompt:"我___ 你去中国旅游。", hint:"I hope you travel to China.", full:"我希望你去中国旅游。", options:["希望 (hope)","决定 (decide)","发现 (discover)"], answer:0, explain:"希望 expresses hope/wish." }
-];
-
 const STORIES = [
 { title:"HSK 1: 在咖啡店", tokens:[{w:"今天",p:"jīntiān",m:"today",r:"人+大"},{w:"我",p:"wǒ",m:"I",r:"手"},{w:"很",p:"hěn",m:"very",r:"彳+艮"},{w:"忙",p:"máng",m:"busy",r:"忄+亡"},{w:"。",p:"",m:"",r:""},{w:"下午",p:"xiàwǔ",m:"afternoon",r:"下+午"},{w:"我",p:"wǒ",m:"I",r:"手"},{w:"去",p:"qù",m:"go",r:"土+厶"},{w:"商店",p:"shāngdiàn",m:"shop",r:"广+占"},{w:"喝",p:"hē",m:"drink",r:"口+曷"},{w:"茶",p:"chá",m:"tea",r:"艹+人+木"},{w:"。",p:"",m:"",r:""}], en:"Today I'm very busy. In the afternoon I go to the shop to drink tea." },
 { title:"HSK 2: 买礼物", tokens:[{w:"昨天",p:"zuótiān",m:"yesterday",r:"日+乍"},{w:"是",p:"shì",m:"was",r:"日"},{w:"妈妈",p:"māma",m:"mom",r:"女+马"},{w:"的",p:"de",m:"(possessive)",r:"白+勺"},{w:"生日",p:"shēngrì",m:"birthday",r:"生+日"},{w:"。",p:"",m:"",r:""},{w:"我",p:"wǒ",m:"I",r:"手"},{w:"买",p:"mǎi",m:"bought",r:"乛+头"},{w:"了",p:"le",m:"(completed)",r:"乙"},{w:"中国",p:"Zhōngguó",m:"China",r:"囗+玉"},{w:"茶",p:"chá",m:"tea",r:"艹+人+木"},{w:"，",p:"",m:"",r:""},{w:"她",p:"tā",m:"she",r:"女+也"},{w:"很",p:"hěn",m:"very",r:"彳+艮"},{w:"高兴",p:"gāoxìng",m:"happy",r:"高+八"},{w:"。",p:"",m:"",r:""}], en:"Yesterday was Mom's birthday. I bought Chinese tea, and she was very happy." },
@@ -1090,73 +1034,6 @@ function rateCard(quality) {
   renderCard();
 }
 
-let toneIdx = 0;
-function renderToneDrill() {
-  const d = TONE_DRILLS[toneIdx];
-  document.getElementById("tone-feedback").textContent = "";
-  const c = document.getElementById("tone-options");
-  c.innerHTML = "";
-  d.options.forEach((opt,i) => {
-    const btn = document.createElement("button");
-    btn.className = "quiz-option";
-    btn.textContent = opt;
-    btn.onclick = () => {
-      state.totalAttempts += 1;
-      if (i === d.answer) {
-        btn.classList.add("correct");
-        state.correctCount += 1;
-        document.getElementById("tone-feedback").innerHTML = `<span style="color:var(--success)">✓ Correct! (${d.audio})</span>`;
-      } else {
-        btn.classList.add("wrong");
-        document.getElementById("tone-feedback").innerHTML = `<span style="color:var(--primary)">✗ Listen again: ${d.audio} — ${d.options[d.answer]}</span>`;
-      }
-      saveState();
-    };
-    c.appendChild(btn);
-  });
-}
-function playToneDrill() { speakText(TONE_DRILLS[toneIdx].audio, 0.8); }
-function nextToneDrill() {
-  toneIdx = (toneIdx+1) % TONE_DRILLS.length;
-  renderToneDrill();
-  playToneDrill();
-}
-
-let clozeIdx = 0;
-function renderCloze() {
-  const c = CLOZE_DRILLS[clozeIdx];
-  document.getElementById("cloze-phase-badge").textContent = `HSK ${c.hsk} Context Recall`;
-  document.getElementById("cloze-prompt").textContent = c.prompt;
-  document.getElementById("cloze-hint").textContent = c.hint;
-  document.getElementById("cloze-feedback").textContent = "";
-  const box = document.getElementById("cloze-options");
-  box.innerHTML = "";
-  c.options.forEach((opt,i) => {
-    const btn = document.createElement("button");
-    btn.className = "quiz-option";
-    btn.textContent = opt;
-    btn.onclick = () => {
-      state.totalAttempts += 1;
-      if (i === c.answer) {
-        btn.classList.add("correct");
-        state.correctCount += 1;
-        document.getElementById("cloze-feedback").innerHTML = `<span style="color:var(--success)">✓ ${c.full}</span><br><span style="color:var(--muted)">${c.explain}</span>`;
-      } else {
-        btn.classList.add("wrong");
-        document.getElementById("cloze-feedback").innerHTML = `<span style="color:var(--primary)">✗ ${c.explain}</span>`;
-      }
-      speakText(c.full, 0.85);
-      saveState();
-    };
-    box.appendChild(btn);
-  });
-}
-function playClozeAudio() { speakText(CLOZE_DRILLS[clozeIdx].full, 0.85); }
-function nextCloze() {
-  clozeIdx = (clozeIdx+1) % CLOZE_DRILLS.length;
-  renderCloze();
-}
-
 let inspectedToken = null;
 function getAllStories() { return STORIES.concat(state.aiStories || []); }
 function initReader() { refreshStoryOptions(0); updateKeyStatus(); }
@@ -1186,7 +1063,7 @@ function loadStory() {
       return;
     }
     const span = document.createElement("span");
-    span.className = "word-token";
+    span.className = "word-token" + (tok.t ? " target" : "");
     span.textContent = tok.w;
     span.onclick = () => {
       document.querySelectorAll(".word-token").forEach(el => el.classList.remove("active"));
@@ -1252,11 +1129,45 @@ function pickTargetWords(level, n) {
   pool.sort((a,b) => b.score - a.score);
   return pool.slice(0, n).map(x => x.v);
 }
-async function generateStory() {
+/* Fix what the app already knows, and measure how good the story is */
+function stripTone(p) { return (p || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z]/g, ""); }
+function polishStory(story, targets, level) {
+  const byHanzi = {};
+  VOCAB.forEach(v => { if (!byHanzi[v.hanzi]) byHanzi[v.hanzi] = v; });
+  const knownWords = new Set(), knownChars = new Set();
+  VOCAB.filter(v => v.hsk <= level).forEach(v => { knownWords.add(v.hanzi); [...v.hanzi].forEach(c => knownChars.add(c)); });
+  const targetSet = new Set(targets.map(v => v.hanzi));
+  const unknown = [];
+  let wordCount = 0, unknownCount = 0;
+  story.tokens.forEach(tok => {
+    const isWord = /[\u4e00-\u9fff]/.test(tok.w);
+    const v = byHanzi[tok.w];
+    if (isWord && v) {
+      // Trust the app's dictionary over the model: same syllables -> use the dictionary pinyin (fixes wrong tones)
+      if (!tok.p || stripTone(v.pinyin) === stripTone(tok.p)) tok.p = v.pinyin;
+      if (!tok.m) tok.m = v.meaning;
+      if (v.radical) tok.r = v.radical;
+    }
+    if (!tok.p) return; // punctuation or unknown, leave as plain text
+    wordCount++;
+    if (targetSet.has(tok.w)) tok.t = 1;
+    if (!(knownWords.has(tok.w) || [...tok.w].every(c => knownChars.has(c)))) {
+      unknownCount++;
+      if (!unknown.includes(tok.w)) unknown.push(tok.w);
+    }
+  });
+  const plain = story.tokens.map(t => t.w).join("");
+  return {
+    missing: targets.filter(v => !plain.includes(v.hanzi)),
+    unknown,
+    unknownRatio: wordCount ? unknownCount / wordCount : 0
+  };
+}
+async function generateStoryAttempt(isRetry) {
   const status = document.getElementById("gen-status");
   const btn = document.getElementById("btn-generate");
   const key = getApiKey();
-  if (!key) { setApiKey(); if (!getApiKey()) { status.textContent = "Add an API key first."; return; } }
+  if (!key) { setApiKey(); if (!getApiKey()) throw new Error("Add an API key first."); }
   const level = +document.getElementById("gen-level").value;
   const topic = document.getElementById("gen-topic").value.trim();
   const targets = pickTargetWords(level, 12);
@@ -1303,52 +1214,82 @@ Rules:
 6. Every punctuation mark is its own token with "p":"", "m":"", "r":"".
 7. Double-check each pinyin syllable and tone before answering.`;
 
-  btn.disabled = true;
-  status.textContent = "Writing your story…";
-  try {
-    let res;
-    try {
-      const usingOpenRouter = getEndpoint().includes("openrouter.ai");
-      res = await fetch(getEndpoint(), {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": "Bearer " + getApiKey(),
-          ...(usingOpenRouter ? { "X-Title": "HanziFlow" } : {})
-        },
-        body: JSON.stringify({
-          model: getModel(),
-          max_tokens: 4000,
-          temperature: 0.8,
-          ...(usingOpenRouter ? { reasoning: { enabled: false } } : { thinking: { type: "disabled" } }), // skip reasoning: reply is just the JSON, and faster
-          messages: [{ role: "system", content: systemMsg }, { role: "user", content: prompt }]
-        })
-      });
-    } catch (netErr) {
-      throw new Error("Network/CORS error: the browser could not reach openrouter.ai (" + netErr.message + ")");
-    }
-    if (!res.ok) {
-      let msg = res.status + " " + res.statusText;
-      try { const j = await res.json(); msg = (j.error && j.error.message) || msg; } catch(e) {}
-      throw new Error(msg);
+  status.textContent = isRetry ? "Trying once more…" : "Writing your story…";
+  {
+    const usingOpenRouter = getEndpoint().includes("openrouter.ai");
+    const reqBody = JSON.stringify({
+      model: getModel(),
+      max_tokens: 4000,
+      temperature: 0.8,
+      ...(usingOpenRouter ? { reasoning: { enabled: false } } : { thinking: { type: "disabled" } }), // skip reasoning: reply is just the JSON, and faster
+      messages: [{ role: "system", content: systemMsg }, { role: "user", content: prompt }]
+    });
+    let res, lastMsg = "";
+    const MAX_TRIES = 4;
+    for (let attempt = 1; attempt <= MAX_TRIES; attempt++) {
+      try {
+        res = await fetch(getEndpoint(), {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": "Bearer " + getApiKey(),
+            ...(usingOpenRouter ? { "X-Title": "HanziFlow" } : {})
+          },
+          body: reqBody
+        });
+      } catch (netErr) {
+        throw new Error("Network/CORS error: the browser could not reach the endpoint (" + netErr.message + ")");
+      }
+      if (res.ok) break;
+      lastMsg = res.status + " " + res.statusText;
+      try { const j = await res.json(); lastMsg = (j.error && j.error.message) || lastMsg; } catch(e) {}
+      const busy = res.status === 429 || res.status >= 500 || /overload|busy|rate|concurren/i.test(lastMsg);
+      if (!busy || attempt === MAX_TRIES) throw new Error(lastMsg + (busy ? " (gave up after " + MAX_TRIES + " tries)" : ""));
+      const wait = attempt * 4;
+      status.textContent = "Server busy, retrying in " + wait + "s (try " + (attempt + 1) + " of " + MAX_TRIES + ")…";
+      await new Promise(r => setTimeout(r, wait * 1000));
     }
     const data = await res.json();
     const text = (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || "";
-    if (!text.includes("{")) throw new Error("Empty reply from model, try again");
-    const story = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
-    if (!story.title || !Array.isArray(story.tokens) || !story.tokens.length || !story.en) throw new Error("Unexpected story format");
+    const bad = msg => { const e = new Error(msg); e.retryable = true; return e; };
+    if (!text.includes("{")) throw bad("Empty reply from model");
+    let story;
+    try {
+      story = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1).replace(/,\s*([}\]])/g, "$1"));
+    } catch (pe) { throw bad("Model returned malformed JSON"); }
+    if (!story.title || !Array.isArray(story.tokens) || !story.tokens.length || !story.en) throw bad("Unexpected story format");
     story.tokens = story.tokens.map(t => ({ w: String(t.w || ""), p: t.p || "", m: t.m || "", r: t.r || "" }));
     if (typeof story.zh === "string") {
       const joined = story.tokens.map(t => t.w).join("").replace(/\s/g, "");
       const plain = story.zh.replace(/\s/g, "");
-      if (Math.abs(joined.length - plain.length) > Math.max(4, plain.length * 0.15)) throw new Error("Story and word breakdown don't match, please try again");
+      if (Math.abs(joined.length - plain.length) > Math.max(4, plain.length * 0.15)) throw bad("Story and word breakdown don't match");
     }
     delete story.zh;
+    const report = polishStory(story, targets, level);
+    if (!isRetry && (report.missing.length > 4 || report.unknownRatio > 0.25)) {
+      throw bad(report.missing.length > 4 ? "too few revision words used" : "too many words above your level");
+    }
     state.aiStories.push(story);
     if (state.aiStories.length > 30) state.aiStories.shift();
     saveState();
     refreshStoryOptions(getAllStories().length - 1);
-    status.textContent = "Done! Targets: " + targets.map(v => v.hanzi).join(" ");
+    let msg = "Done! " + (targets.length - report.missing.length) + "/" + targets.length + " revision words used · " + Math.round((1 - report.unknownRatio) * 100) + "% known words";
+    if (report.unknown.length) msg += " · new: " + report.unknown.slice(0, 6).join(" ");
+    status.textContent = msg;
+  }
+}
+async function generateStory() {
+  const status = document.getElementById("gen-status");
+  const btn = document.getElementById("btn-generate");
+  btn.disabled = true;
+  try {
+    try {
+      await generateStoryAttempt(false);
+    } catch (e) {
+      if (!e.retryable) throw e;
+      status.textContent = "Quality check failed (" + e.message + "), trying once more…";
+      await generateStoryAttempt(true);
+    }
   } catch (err) {
     status.textContent = "❌ " + err.message;
   } finally {
@@ -1397,7 +1338,7 @@ function renderVocabBrowser() {
 }
 
 function switchTab(tab, btn) {
-  ["srs","tones","cloze","reader","browse"].forEach(t => {
+  ["srs","reader","browse"].forEach(t => {
     document.getElementById("tab-"+t).classList.add("hidden");
   });
   document.getElementById("tab-"+tab).classList.remove("hidden");
@@ -1446,8 +1387,6 @@ function resetProgress() {
 /* Initialize */
 updateStatsUI();
 applyFilter();
-renderToneDrill();
-renderCloze();
 initReader();
 initVoiceUI();
 </script>
